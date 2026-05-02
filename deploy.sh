@@ -14,22 +14,24 @@ cd backend
 npm install
 npx prisma generate
 npx prisma migrate deploy
-npm run build
+# Bỏ qua bước npm run build
 
-# Restart or Start Backend with PM2
+# Khởi chạy trực tiếp bằng tsx qua PM2
 pm2 describe arc-backend > /dev/null
 if [ $? -eq 0 ]; then
   echo "🔄 Restarting Backend..."
   pm2 restart arc-backend
 else
-  echo "🟢 Starting Backend for the first time..."
-  pm2 start dist/server.js --name arc-backend
+  echo "🟢 Starting Backend with TSX..."
+  # Sử dụng npx tsx để chạy trực tiếp file .ts
+  pm2 start "npx tsx src/server.ts" --name arc-backend
 fi
 
 # 3. Setup Frontend
 echo "📦 Setting up Frontend..."
 cd ../frontend
 npm install
+# Frontend vẫn cần build ra bản tĩnh
 npm run build
 
 echo "✅ Deployment Complete!"

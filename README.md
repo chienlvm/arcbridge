@@ -74,78 +74,61 @@ The messaging core is powered by the **MessengerContract** deployed on the Arc N
 
 ---
 
-## 🏁 Getting Started (Manual Deployment)
+## 🏁 Getting Started
 
-This project is optimized for deployment on **Ubuntu** with **Node.js v22+**.
+### Prerequisites
 
-### 1. System Requirements
-- Node.js v22+ (Current: v22.22.2)
-- PostgreSQL v15+
-- Redis Server
-- Nginx
-- PM2 (Process Manager)
+- Node.js (v20+)
+- Docker & Docker Compose
+- Foundry (for contracts)
 
-### 2. Infrastructure Setup (Ubuntu)
+### Installation
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/chienlvm/arcbridge.git
+   cd arcbridge
+   ```
+
+2. **Backend Setup:**
+   ```bash
+   cd backend
+   cp .env.example .env
+   # Fill in DATABASE_URL, REDIS_URL, PINATA_JWT, etc.
+   npm install
+   npx prisma generate
+   ```
+
+3. **Frontend Setup:**
+   ```bash
+   cd ../frontend
+   cp .env.example .env
+   # Fill in VITE_PROJECT_ID, VITE_API_URL, etc.
+   npm install
+   ```
+
+### Running Locally
+
+You can run each part separately using `npm run dev`, or use Docker for a production-like environment:
+
 ```bash
-# Install Redis & Postgres
-sudo apt update
-sudo apt install -y postgresql postgresql-contrib redis-server nginx
-
-# Setup Database
-sudo -u postgres psql -c "CREATE DATABASE arcbridge;"
-sudo -u postgres psql -c "CREATE USER arcuser WITH PASSWORD 'arcpassword';"
-sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE arcbridge TO arcuser;"
-sudo -u postgres psql -c "ALTER DATABASE arcbridge OWNER TO arcuser;"
-
-# Install PM2 globally
-sudo npm install -g pm2
+# Start everything with Docker
+docker compose up -d --build
 ```
 
-### 3. Backend Deployment
-```bash
-cd backend
-npm install
-cp .env.example .env # Update DATABASE_URL and secrets
-npx prisma migrate deploy
-npm run build
-pm2 start dist/server.js --name arc-backend
-```
+The app will be available at:
+- **Frontend**: `http://localhost:8181`
+- **Backend**: `http://localhost:3100`
 
-### 4. Frontend Deployment
-```bash
-cd frontend
-npm install
-npm run build # Generates the /dist folder
-```
+## 📦 Deployment
 
-### 5. Nginx Configuration
-Create a site configuration at `/etc/nginx/sites-available/arcbridge`:
-```nginx
-server {
-    listen 80;
-    server_name arcbridge.chienlvm.network;
+This project is configured for deployment on an Ubuntu VPS using Docker and Nginx.
 
-    location / {
-        root /path/to/arcbridge/frontend/dist;
-        index index.html;
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /api {
-        proxy_pass http://localhost:3000/api;
-        proxy_set_header Host $host;
-    }
-
-    location /ws {
-        proxy_pass http://localhost:3000/ws;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "Upgrade";
-    }
-}
-```
+1. Point your domain (e.g., `arcbridge.chienlvm.network`) to your VPS IP.
+2. Configure Nginx as a reverse proxy for ports `8181` (frontend) and `3100` (backend).
+3. Use Certbot for SSL.
+4. Run `docker compose up -d` on the server.
 
 ## 📄 License
-...
 
 © 2026 Arc Network. All rights reserved. Built with Circle CCTP.

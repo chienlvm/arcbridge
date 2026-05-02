@@ -182,7 +182,7 @@ export function useBridgeFlow() {
               tokenIn: sourceToken,
               tokenOut: 'USDC',
               amountIn: amount,
-              ...(kitKey ? { config: { kitKey } } : {}),
+              ...(kitKey ? { config: { kitKey } as any } : {}),
             })
 
             bridgeStore.setStep('source_swap_execute')
@@ -287,7 +287,7 @@ export function useBridgeFlow() {
             useForwarder: true, // MUST be inside 'to' per Arc Docs
           },
           amount,
-          ...(kitKey ? { config: { kitKey } } : {}),
+          ...(kitKey ? { config: { kitKey } as any } : {}),
         })
       } else {
         // DEMO mode simulation
@@ -371,7 +371,7 @@ export function useBridgeFlow() {
             tokenIn: 'USDC',
             tokenOut: destToken,
             amountIn: receivedAmount,
-            ...(kitKey ? { config: { kitKey } } : {}),
+            ...(kitKey ? { config: { kitKey } as any } : {}),
           })
 
           bridgeStore.setStep('dest_swap_execute')

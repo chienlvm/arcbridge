@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: arcuser
+      POSTGRES_PASSWORD: arcpassword
+      POSTGRES_DB: arcbridge
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://arcuser:arcpassword@db:5432/arcbridge?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: super_secret_change_me_on_vps
+      PINATA_JWT: ${PINATA_JWT}
+      PINATA_GATEWAY_TOKEN: ${PINATA_GATEWAY_TOKEN}
+      PORT: 3000
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "3100:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: https://arcbridge.chienlvm.network/api
+        VITE_WS_URL: wss://arcbridge.chienlvm.network
+    restart: always
+    ports:
+      - "8181:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

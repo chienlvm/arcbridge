@@ -1,0 +1,176 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────
+// AUTH
+// ─────────────────────────────────────────────────
+
+model Session {
+  id        String   @id @default(cuid())
+  wallet    String   @db.VarChar(42)   // EVM address checksummed
+  nonce     String   @unique @db.VarChar(64)
+  issuedAt  DateTime @default(now())
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+
+  @@index([wallet])
+  @@map("sessions")
+}
+
+// ─────────────────────────────────────────────────
+// BRIDGE TRANSACTIONS
+// ─────────────────────────────────────────────────
+
+model BridgeTx {
+  id             String      @id @default(cuid())
+  wallet         String      @db.VarChar(42)   // sender wallet
+  fromChain      String      @db.VarChar(64)   // "Ethereum", "Base", v.v.
+  toChain        String      @db.VarChar(64)
+  fromChainId    Int
+  toChainId      Int
+  
+  // Multi-token support
+  sourceToken    String      @db.VarChar(16)   @default("USDC") // "USDC", "EURC", "ETH", v.v.
+  destToken      String      @db.VarChar(16)   @default("USDC")
+  amount         Decimal     @db.Decimal(36, 18) // Source amount
+  destAmount     Decimal?    @db.Decimal(36, 18) // Estimated dest amount
+
+  customFee      Decimal     @db.Decimal(36, 18) @default(0)
+  cctpFee        Decimal     @db.Decimal(36, 18) @default(0)
+  receivedAmount Decimal     @db.Decimal(36, 18) @default(0)
+  speed          BridgeSpeed @default(FAST)
+  status         BridgeStatus @default(PENDING)
+
+  // Step tracking (Multi-step Swap + Bridge)
+  swapSourceTxHash String?     @db.VarChar(66)
+  approveTxHash    String?     @db.VarChar(66)
+  burnTxHash       String?     @db.VarChar(66)
+  mintTxHash       String?     @db.VarChar(66)
+  swapDestTxHash   String?     @db.VarChar(66)
+  stepsJson        Json?       // raw App Kit steps array
+
+  // CCTP attestation
+  cctpMessageHash    String? @db.VarChar(66)
+  cctpAttestation    String? @db.Text
+
+  recipient      String      @db.VarChar(42)
+  errorMessage   String?     @db.Text
+  retryCount     Int         @default(0)
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  completedAt    DateTime?
+
+  @@index([wallet])
+  @@index([status])
+  @@index([fromChain, toChain])
+  @@index([createdAt])
+  @@map("bridge_txs")
+}
+
+enum BridgeSpeed {
+  FAST
+  SLOW
+}
+
+enum BridgeStatus {
+  PENDING           // submitted, waiting
+  SWAPPING_SOURCE   // swapping source token to USDC
+  APPROVING         // waiting approve tx
+  BURNING           // burn tx submitted
+  ATTESTING         // waiting Circle attestation
+  MINTING           // mint tx submitted
+  SWAPPING_DEST     // swapping USDC to dest token on Arc
+  COMPLETED         // done
+  FAILED            // error
+  RETRYING          // retry mint after failure
+}
+
+// ─────────────────────────────────────────────────
+// MESSAGES (Messenger)
+// ─────────────────────────────────────────────────
+
+model Message {
+  id             String        @id @default(cuid())
+  onchainId      String?       @db.VarChar(66)  // bytes32 from contract
+  sender         String        @db.VarChar(42)
+  senderChain    String        @db.VarChar(64)
+  recipient      String        @db.VarChar(42)
+  recipientChain String        @db.VarChar(64)
+  subject        String?       @db.VarChar(256)
+  contentCid     String        @db.VarChar(128) // IPFS CID
+  arcTxHash      String?       @db.VarChar(66)  // MessengerContract tx
+  status         MessageStatus @default(PENDING)
+  isRead         Boolean       @default(false)
+  readAt         DateTime?
+  errorMessage   String?       @db.Text
+
+  attachments    Attachment[]
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([recipient])
+  @@index([sender])
+  @@index([status])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+enum MessageStatus {
+  PENDING       // uploading to IPFS / bridging
+  SUBMITTED     // submitted to MessengerContract
+  CONFIRMED     // confirmed on Arc
+  FAILED
+}
+
+model Attachment {
+  id          String   @id @default(cuid())
+  messageId   String?
+  message     Message? @relation(fields: [messageId], references: [id])
+  filename    String   @db.VarChar(256)
+  mimeType    String   @db.VarChar(128)
+  sizeBytes   Int
+  cid         String   @db.VarChar(128)  // IPFS CID
+  createdAt   DateTime @default(now())
+
+  @@index([messageId])
+  @@map("attachments")
+}
+
+// ─────────────────────────────────────────────────
+// STATS (Aggregated cache)
+// ─────────────────────────────────────────────────
+
+model Stats {
+  id               String   @id @default("singleton")
+  totalVolumeUsdc  Decimal  @db.Decimal(36, 6) @default(0)
+  totalTxCount     BigInt   @default(0)
+  totalMessageCount BigInt  @default(0)
+  chainsSupported  Int      @default(20)
+  avgFinalityMs    Int      @default(900)      // ms
+  updatedAt        DateTime @updatedAt
+
+  @@map("stats")
+}
+
+// ─────────────────────────────────────────────────
+// INDEXER STATE
+// ─────────────────────────────────────────────────
+
+model IndexerState {
+  id          String   @id  // "bridge" | "messenger"
+  lastBlock   BigInt   @default(0)
+  chainId     Int
+  updatedAt   DateTime @updatedAt
+
+  @@map("indexer_state")
+}
